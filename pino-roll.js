@@ -170,8 +170,11 @@ module.exports = async function ({
         if (callback) callback()
       } catch (error) {
         // Handle reopen errors gracefully
-        destination.emit('error', error)
-        if (callback) callback(error)
+        if (callback) {
+          callback(error)
+        } else {
+          destination.emit('error', error)
+        }
       }
     })
   }

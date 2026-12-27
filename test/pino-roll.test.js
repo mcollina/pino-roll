@@ -245,6 +245,42 @@ it('should not rotate file before the scheduled time', async () => {
   }
 })
 
+it('emits one error when rotation cannot reopen the file', async () => {
+  let stream
+
+  try {
+    MockDate.set(0)
+    mock.timers.enable({ apis: ['setTimeout'] })
+
+    const file = join(logFolder, 'log')
+    stream = await buildStream({ file, frequency: 1000 })
+    const errors = []
+    stream.on('error', error => errors.push(error))
+    stream.reopen = () => {
+      const error = new Error('forced reopen failure')
+      error.code = 'EIO'
+      throw error
+    }
+
+    const errorEvent = once(stream, 'error')
+    MockDate.set(1000)
+    mock.timers.tick(1000)
+    await errorEvent
+    await new Promise(resolve => setImmediate(resolve))
+
+    assert.strictEqual(errors.length, 1)
+    assert.strictEqual(errors[0].code, 'EIO')
+  } finally {
+    if (stream && !stream.destroyed) {
+      const closed = once(stream, 'close')
+      stream.destroy()
+      await closed
+    }
+    mock.timers.reset()
+    MockDate.reset()
+  }
+})
+
 it('rotate file based on size', async () => {
   const file = join(logFolder, 'log')
   const size = 20
